@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Epstein House</title>
+<style>
+  body { margin:0; background:#111; color:white; text-align:center; font-family:Arial }
+  canvas { background:#222; display:block; margin:auto }
+  .menu img { width:80px; cursor:pointer; margin:10px; border:2px solid white }
+  #gameOver {
+    position:absolute; inset:0; display:none;
+    background:rgba(0,0,0,0.8);
+    font-size:50px; color:red;
+    align-items:center; justify-content:center;
+  }
+</style>
+</head>
+<body>
+
+<h2>اختر الشخصية</h2>
+<div class="menu" id="players">
+  <img src="player1.png">
+  <img src="player2.png">
+  <img src="player3.png">
+</div>
+
+<h2>اختر هذا li ra7 y7wik</h2>
+<div class="menu" id="zombies">
+  <img src="zombie1.png">
+  <img src="zombie2.png">
+  <img src="zombie3.png">
+</div>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<div id="gameOver">شدّك دريس</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let playerImg, zombieImg, dieSound;
+let player = { x:200, y:300, r:20, hearts:3 };
+let zombies = [];
+let bullets = [];
+let running = false;
+
+const gameOverDiv = document.getElementById("gameOver");
+const gameOverSound = new Audio("gameover.mp3");
+
+document.querySelectorAll("#players img").forEach(img=>{
+  img.onclick=()=> playerImg = img.src;
+});
+
+document.querySelectorAll("#zombies img").forEach((img,i)=>{
+  img.onclick=()=>{
+    zombieImg = img.src;
+    dieSound = new Audio(`die${i+1}.mp3`);
+    startGame();
+  }
+});
+
+function startGame(){
+  running = true;
+  zombies=[];
+  bullets=[];
+  player.hearts=3;
+  gameOverDiv.style.display="none";
+  setInterval(spawnZombie,1000);
+  requestAnimationFrame(loop);
+}
+
+function spawnZombie(){
+  if(!running) return;
+  const side = Math.floor(Math.random()*4);
+  let x,y;
+  if(side==0){x=0;y=Math.random()*600}
+  if(side==1){x=400;y=Math.random()*600}
+  if(side==2){x=Math.random()*400;y=0}
+  if(side==3){x=Math.random()*400;y=600}
+  zombies.push({x,y});
+}
+
+canvas.onclick = e =>{
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX-rect.left;
+  const my = e.clientY-rect.top;
+  zombies.forEach((z,zi)=>{
+    const d = Math.hypot(z.x-mx,z.y-my);
+    if(d<30){
+      bullets.push({x:player.x,y:player.y,tx:z.x,ty:z.y,zi});
+    }
+  });
+};
+
+function loop(){
+  if(!running) return;
+  ctx.clearRect(0,0,400,600);
+
+  // player
+  ctx.drawImage(new Image(),0,0);
+  ctx.fillStyle="blue";
+  ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+
+  // hearts
+  ctx.fillStyle="red";
+  ctx.font="20px Arial";
+  ctx.fillText("❤️".repeat(player.hearts),170,30);
+
+  // zombies
+  zombies.forEach((z,i)=>{
+    const a = Math.atan2(player.y-z.y,player.x-z.x);
+    z.x += Math.cos(a)*1.5;
+    z.y += Math.sin(a)*1.5;
+    ctx.fillStyle="green";
+    ctx.beginPath();ctx.arc(z.x,z.y,20,0,Math.PI*2);ctx.fill();
+
+    if(Math.hypot(z.x-player.x,z.y-player.y)<25){
+      player.hearts--;
+      zombies.splice(i,1);
+      if(player.hearts<=0) endGame();
+    }
+  });
+
+  // bullets
+  bullets.forEach((b,i)=>{
+    const a = Math.atan2(b.ty-b.y,b.tx-b.x);
+    b.x+=Math.cos(a)*5;
+    b.y+=Math.sin(a)*5;
+    ctx.fillStyle="yellow";
+    ctx.fillRect(b.x,b.y,4,4);
+    if(Math.hypot(b.x-b.tx,b.y-b.ty)<10){
+      zombies.splice(b.zi,1);
+      dieSound.play();
+      bullets.splice(i,1);
+    }
+  });
+
+  requestAnimationFrame(loop);
+}
+
+function endGame(){
+  running=false;
+  gameOverDiv.style.display="flex";
+  gameOverSound.play();
+}
+</script>
+</body>
+</html>
